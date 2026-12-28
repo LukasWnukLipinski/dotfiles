@@ -1,38 +1,31 @@
 #!/bin/bash
+# Appends each line to a file, unless the file already contains exactly that line.
+#
+# usage: append_unique FILE LINE [LINE...]
+# e.g.:  append_unique lighttpd.conf 'include "/configs/projectname.conf"'
 
-# LINE='include "/configs/projectname.conf"'
-# FILE='lighttpd.conf'
-# FILE=$1
-# LINE=$2
-  
-# skip if no line given
-echo $#
-if [[ $# -lt 2 ]]; then
-  return 1
-fi
-
-# check destination 
-FILE=$1
-
-if [ ! -r $FILE ]; then
-  touch $FILE
-fi
-
-if [ ! -w $FILE ]; then
-  echo "error: file not writable"
-  return 2
-fi
-
-# start with loop
-ARR=( "$@" )
-let CNT=1
-
-for i in "${ARR[@]}"; 
-do
-  if [[ $CNT -gt 1 ]]; then 
-    echo "$i"
-    grep -qF -- "$i" "$FILE" || echo "$i" >> "$FILE"
+# A function, so that `return` works both when the script is run and when it is sourced
+append_unique()
+{
+  if [[ $# -lt 2 ]]; then
+    echo "usage: append_unique FILE LINE [LINE...]" >&2
+    return 1
   fi
-  CNT=$((CNT+1)) 
-done
 
+  local file=$1 line
+  shift
+
+  if [[ ! -e "$file" ]]; then
+    touch -- "$file" || return 2
+  fi
+  if [[ ! -w "$file" ]]; then
+    echo "error: $file is not writable" >&2
+    return 2
+  fi
+
+  for line in "$@"; do
+    grep -qxF -- "$line" "$file" || printf '%s\n' "$line" >> "$file"
+  done
+}
+
+append_unique "$@"
